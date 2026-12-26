@@ -340,7 +340,7 @@
     size(); window.addEventListener('resize', size);
     var BRIGHT = [['#ffd56b', '#fff4cf'], ['#ff3b4e', '#ffd0d6'], ['#3cff8f', '#d6ffe7'], ['#4fa3ff', '#dceeff'], ['#c46bff', '#f2ddff'], ['#ff8a2a', '#ffe0c2'], ['#ffffff', '#ffd56b'], ['#ff4fb8', '#ffe1f3'], ['#2BC26B', '#ffffff']];
     var DEEP = [['#D4A017', '#B5121B'], ['#B5121B', '#D4A017'], ['#1F9D55', '#D4A017'], ['#2563EB', '#E0A800'], ['#9333EA', '#E11D48'], ['#E11D48', '#F59E0B']];
-    var PAL = night ? BRIGHT : DEEP, CAP = night ? 6500 : 1500;
+    var PAL = night ? BRIGHT : DEEP, CAP = night ? 6500 : 1500, fps = 60;
     function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
     function SC() { return Math.min(1.25, Math.max(0.62, H / 860)) * (W < 700 ? 0.8 : 1); }
     function hexA(c, a) { var n = parseInt(c.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
@@ -457,14 +457,14 @@
       });
       self.after((nG - 1) * gap + 1.4, function () { sndSizzle(W / 2, W, holdBase); });
     }
-    this.rocketText = function (str, holdBase, gap) {
+    this.rocketText = function (str, holdBase, gap, colorFn) {
       var fs = 0, x0 = 0, bounds = [];
       var oc = mask(function (o, w, h) {
         fs = Math.min(h * 0.26, (w * 0.92) / (str.length * 0.5)); o.font = '400 ' + fs + 'px Anton, Impact, "Arial Narrow", sans-serif'; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillStyle = '#fff'; o.fillText(str, w / 2, h * 0.42);
         x0 = w / 2 - o.measureText(str).width / 2; for (var i = 1; i <= str.length; i++) bounds.push(x0 + o.measureText(str.slice(0, i)).width);
       });
       var step = Math.max(3, Math.round(fs / 21));
-      var pts = sample(oc, step, function (xx) { return xx < bounds[4] ? (Math.random() < 0.85 ? '#2BC26B' : '#b9ffd6') : xx < bounds[5] ? '#ffd56b' : (Math.random() < 0.85 ? '#ffffff' : '#c9ffe0'); });
+      var pts = sample(oc, step, colorFn || function (xx) { return xx < bounds[4] ? (Math.random() < 0.85 ? '#2BC26B' : '#b9ffd6') : xx < bounds[5] ? '#ffd56b' : (Math.random() < 0.85 ? '#ffffff' : '#c9ffe0'); });
       pts.forEach(function (p) { var gi = 0; while (gi < bounds.length - 1 && p.x > bounds[gi]) gi++; p.g = gi; });
       shapeRockets(pts, str.length, holdBase, gap, step, '#ffffff');
     };
@@ -584,7 +584,8 @@
 
     function frame(tn) {
       if (!alive) return;
-      var dt = Math.min(0.05, (tn - (last || tn)) / 1000); last = tn; var st = dt * 60;
+      var raw = (tn - (last || tn)) / 1000, dt = Math.min(0.05, raw); last = tn; var st = dt * 60;
+      if (night && raw > 0) { fps = fps * 0.95 + (1 / raw) * 0.05; CAP = fps < 35 ? 2600 : fps < 48 ? 4200 : 6500; }
       if (self.onTick) self.onTick(dt);
       clock += dt;
       for (var tk = tasks.length - 1; tk >= 0; tk--) if (tasks[tk].t <= clock) { var fn = tasks[tk].fn; tasks.splice(tk, 1); fn(); }
@@ -772,21 +773,28 @@
     at(BOOM + 12.2, function () { sh.burst(sh.W() * 0.08, sh.H() * 0.2, { type: 'doublering', size: 'big', pal: GW[0] }); });
     at(BOOM + 12.45, function () { sh.burst(sh.W() * 0.92, sh.H() * 0.2, { type: 'doublering', size: 'big', pal: GW[1] }); });
 
-    // LE GRAND BOUQUET FINAL
+    // LE GRAND BOUQUET FINAL : 1 minute, toutes les formes y passent
     var BQ = BOOM + 17.5;
+    var FORMES = ['heart', 'peony', 'spider', 'saturn', 'fish', 'smiley', 'chrysanthemum', 'butterfly', 'dahlia', 'star', 'ring', 'diadem', 'ghost', 'palm', 'doublering', 'crossette', 'heart', 'leaves', 'bouquet', 'pistil', 'kamuro', 'strobe', 'crackle', 'hummer', 'horsetail', 'timerain', 'brocade', 'willow', 'saturn', 'butterfly', 'smiley', 'star', 'glitter'];
+    FORMES.forEach(function (ty, i) { at(BQ + 1 + i * 1.35, function () { sh.launch(sh.W() * (0.15 + 0.7 * ((i * 0.618) % 1)), { type: ty, size: 'big' }); }); });
     [0.08, 0.24, 0.4, 0.6, 0.76, 0.92].forEach(function (fx, i) { at(BQ + i * 0.1, M(fx, GW[i % 2])); });
-    at(BQ, function () { sh.niagara(12); });
-    at(BQ + 0.3, function () { [0.2, 0.5, 0.8].forEach(function (fx) { sh.fountain(fx, 11, GW[0]); }); });
-    stream(BQ + 0.4, BQ + 12, 1.6, 2.2, function () { sh.cake(rnd(0.06, 0.94), 16, 0.12, ['fan', 'zip', 'vee'][Math.floor(Math.random() * 3)], SMALLS); });
-    stream(BQ + 0.4, BQ + 12, 1.2, 1.8, function () { sh.cake(rnd(0.08, 0.92), 10, 0.1, 'fan', 'comet', GW[Math.floor(Math.random() * 2)]); });
-    at(BQ + 1.0, function () { [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (fx, i) { sh.candle(fx, (i - 2) * 0.16, 14, 0.24, GW); }); });
-    at(BQ + 5.5, function () { [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (fx, i) { sh.candle(fx, (i - 2) * -0.16, 14, 0.22); }); });
-    stream(BQ + 0.5, BQ + 6, 0.18, 0.3, RND(function () { return Math.random() < 0.4 ? 'big' : 'normal'; }));
-    stream(BQ + 6, BQ + 12, 0.08, 0.15, RND(function () { return Math.random() < 0.45 ? 'mega' : 'big'; }));
-    TI(18, BQ + 12, 0.14);
-    at(BQ + 15, function () { sh.salute(0.85); });
-    at(BQ + 15.4, S(0.2, 'kamuro', 'mega', GOLD)); at(BQ + 15.6, S(0.5, 'kamuro', 'mega', GOLD)); at(BQ + 15.8, S(0.8, 'kamuro', 'mega', GOLD));
-    var LEN = BQ + 23;
+    at(BQ, function () { sh.niagara(10); });
+    at(BQ + 0.3, function () { [0.2, 0.5, 0.8].forEach(function (fx) { sh.fountain(fx, 10, GW[0]); }); });
+    at(BQ + 30, function () { sh.niagara(10); [0.1, 0.35, 0.65, 0.9].forEach(function (fx) { sh.fountain(fx, 10, GOLD); }); });
+    [3, 15, 27, 39, 48].forEach(function (t, k) { at(BQ + t, function () { [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (fx, i) { sh.candle(fx, (i - 2) * (k % 2 ? -0.16 : 0.16), 12, 0.24, k % 2 ? null : GW); }); }); });
+    [10, 22, 34, 44].forEach(function (t, k) { at(BQ + t, function () { [0.15, 0.5, 0.85].forEach(function (fx, i) { sh.mine(fx, GW[(i + k) % 2]); }); }); });
+    stream(BQ + 0.4, BQ + 54, 1.8, 2.6, function () { sh.cake(rnd(0.06, 0.94), 16, 0.12, ['fan', 'zip', 'vee'][Math.floor(Math.random() * 3)], SMALLS); });
+    stream(BQ + 0.4, BQ + 54, 1.3, 2.0, function () { sh.cake(rnd(0.08, 0.92), 10, 0.1, 'fan', 'comet', GW[Math.floor(Math.random() * 2)]); });
+    stream(BQ + 0.5, BQ + 20, 0.45, 0.75, RND('normal'));
+    stream(BQ + 20, BQ + 40, 0.25, 0.45, RND(function () { return Math.random() < 0.35 ? 'big' : 'normal'; }));
+    stream(BQ + 40, BQ + 53, 0.09, 0.17, RND(function () { return Math.random() < 0.45 ? 'mega' : 'big'; }));
+    TI(20, BQ + 53, 0.15);
+    // 2027 EN FUSÉES, puis c'est fini
+    at(BQ + 56.5, function () { sh.salute(1); });
+    at(BQ + 57.3, function () { sh.rocketText('2027', 5, 0.32, function (xx, edge) { return edge ? '#ffffff' : (Math.random() < 0.85 ? '#ffd56b' : '#fff2c0'); }); });
+    at(BQ + 60.6, function () { sh.burst(sh.W() * 0.1, sh.H() * 0.25, { type: 'doublering', size: 'big', pal: GOLD }); });
+    at(BQ + 60.85, function () { sh.burst(sh.W() * 0.9, sh.H() * 0.25, { type: 'doublering', size: 'big', pal: GOLD }); });
+    var LEN = BQ + 68.5;
 
     EV.sort(function (a, b) { return a[0] - b[0]; });
     while (EV.length && EV[0][0] < T) EV.shift();
